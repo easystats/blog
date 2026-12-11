@@ -21,54 +21,40 @@ We believe that this could be solved (at least, partially) by the **default impl
 
 # Install report
 
-`report` is part of the new [*easystats*](https://github.com/easystats) suite of packages. However, as it is not (yet) on CRAN, you'll need to install it directly from [github](https://github.com/easystats/report).
+`report` is part of the [*easystats*](https://github.com/easystats) suite of packages and is available on CRAN.
 
-```{r, fig.width=7, fig.height=4.5, eval = FALSE, results='markup', fig.align='center', comment=NA, message=FALSE, warning=FALSE}
-devtools::install_github("easystats/report")  # Install the latest psycho version
+```{r, eval = FALSE}
+install.packages("report")  # Install the package from CRAN
 
 library(report)  # Load the package
-library(dplyr)
 ```
-```{r fig.align='center', fig.height=4.5, fig.width=7, message=FALSE, warning=FALSE, comment=NA, include=FALSE, results='markup'}
+```{r include=FALSE}
 library(report)  # Load the package
-library(dplyr)
 ```
 
 # Fit an anova
 
 Let's start by doing a traditional ANOVA with *Sepal.Length* (the length of the sepals of some flowers) as dependent variable, and the *Species* as categorical predictor.
 
-```{r, fig.width=7, fig.height=4.5, eval = TRUE, results='markup', fig.align='center', comment=NA, message=FALSE, warning=FALSE}
-aov_results <- aov(Sepal.Length ~ Species, data=iris)  # Fit the ANOVA
+```{r}
+aov_results <- aov(Sepal.Length ~ Species, data = iris)  # Fit the ANOVA
 ```
 
 
 # Formatted output
 
-The `report` package include a single function, namely `report()`, that can be applied to an ANOVA object to format its content.
+The main function of the `report` package is `report()`, which can be applied to an ANOVA object to format its content.
 
-```{r, fig.width=7, fig.height=4.5, eval = FALSE, results='markup', fig.align='center', comment=NA, message=FALSE, warning=FALSE}
+```{r comment=NA}
 report(aov_results)
 ```
-```{r, fig.width=7, fig.height=4.5, eval = FALSE, results='markup', fig.align='center', comment=NA, message=FALSE, warning=FALSE, echo=FALSE}
-report(aov_results) %>% to_text(width=80)
-```
 
-It formats the results, computes the partial omega-squared as an index of effect size (better than the eta2, see [Levine et al. 2002](https://academic.oup.com/hcr/article-abstract/28/4/612/4331349), [Pierce et al. 2004](http://journals.sagepub.com/doi/abs/10.1177/0013164404264848)) as well as its [interpretation](http://imaging.mrc-cbu.cam.ac.uk/statswiki/FAQ/effectSize) and presents the results in an APA-compatible way.
+It formats the results, computes the eta-squared as an index of effect size with its confidence interval as well as its interpretation, and presents the results in an APA-compatible way.
 
-Note that a table-output is also available:
+A table output is also available with `report_table()`:
 
-
-```{r eval=FALSE, fig.align='center', fig.height=4.5, fig.width=7, message=FALSE, warning=FALSE, comment=NA}
-aov_results %>% 
-  report() %>% 
-  to_table()
-```
-```{r eval = FALSE, echo=FALSE, fig.align='center', fig.height=4.5, fig.width=7, message=FALSE, warning=FALSE, comment=NA, results='asis'}
-aov_results %>% 
-  report() %>% 
-  to_table() %>% 
-  knitr::kable(digits=2)
+```{r}
+report_table(aov_results)
 ```
 
 
