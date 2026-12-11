@@ -1,0 +1,135 @@
+---
+title: "Bootstrapping a complete analysis with easystats"
+author: "easystats"
+date: 2026-12-11
+categories: ["R", "parameters", "effectsize", "performance", "bayestestR"]
+tags: ["R", "easystats", "parameters", "effectsize", "performance", "bayestestR", "bootstrap"]
+---
+
+```{r message=FALSE, warning=FALSE, include=FALSE}
+library(knitr)
+options(knitr.kable.NA = '',
+        digits = 2,
+        dpi = 450)
+
+library(parameters)
+library(effectsize)
+library(performance)
+library(emmeans)
+library(bayestestR)
+library(see)
+```
+
+Standard errors, confidence intervals and *p*-values of a regression model rely on assumptions about the residuals. Bootstrapping resamples the data, refits the model on each resample and summarizes the distribution of the estimates. This post shows how to bootstrap each step of a regression analysis with the *easystats* packages: parameters, standardized parameters and estimated marginal means.
+
+The code in this post needs the packages *parameters*, *effectsize*, *performance*, *emmeans*, *bayestestR* and *see* from CRAN.
+
+## The model
+
+We predict fuel efficiency (`mpg`) in `mtcars` from weight (`wt`) and the number of cylinders (`cyl`), which we treat as a factor.
+
+```{r}
+data(mtcars)
+mtcars$cyl <- factor(mtcars$cyl)
+
+model <- lm(mpg ~ wt + cyl, data = mtcars)
+
+model_parameters(model)
+```
+
+## Check the assumptions first
+
+The Wald intervals above assume normally distributed residuals with constant variance. The `check_*()` functions from *performance* test these assumptions. The residuals look normal, but the test flags non-constant variance at the 5% level. This is a reason to bootstrap, because resampling rows does not assume constant variance.
+
+```{r}
+check_normality(model)
+check_heteroscedasticity(model)
+```
+
+`check_model()` shows these and further checks in one plot.
+
+```{r fig.height=9, fig.width=8, message=FALSE, warning=FALSE}
+check_model(model)
+```
+
+Bootstrapping does not remove the need for these checks. Resampling rows relaxes the assumptions about the distribution and the variance of the residuals. It does not correct a misspecified model or dependent observations.
+
+## Bootstrapped parameters
+
+`bootstrap_model()` resamples the rows of the data (`type = "ordinary"`), refits the model on each resample and returns one row of coefficients per resample.
+
+```{r}
+set.seed(123)
+draws <- bootstrap_model(model, iterations = 1000)
+
+head(draws, 3)
+```
+
+`bootstrap_parameters()` summarizes these draws. The default point estimate is the median, and the default interval is an equal-tailed 95% interval.
+
+```{r}
+set.seed(123)
+bootstrap_parameters(model, iterations = 1000)
+```
+
+`model_parameters()` gives the same analysis with `bootstrap = TRUE`, which keeps the output format of all other *parameters* tables.
+
+```{r}
+set.seed(123)
+model_parameters(model, bootstrap = TRUE, iterations = 1000)
+```
+
+The *p*-values of a bootstrapped table are derived from the probability of direction (pd) of the draws as 2 * (1 - pd). For `cyl [6]`, a pd of 99.9% gives *p* = 0.002. To report the draws with the tools for posterior distributions, pass them to `describe_posterior()` from *bayestestR*. Here we ask for the highest density interval and the probability of direction.
+
+```{r}
+describe_posterior(draws, ci_method = "hdi", test = "p_direction")
+```
+
+## Bootstrapped standardized parameters
+
+`standardize_parameters()` from *effectsize* accepts `bootstrap = TRUE`. The call returns bootstrapped confidence intervals for the standardized coefficients.
+
+```{r}
+set.seed(123)
+standardize_parameters(model, bootstrap = TRUE, iterations = 1000)
+```
+
+## Bootstrapped marginal means with emmeans
+
+`model_parameters()` applied to an `emmeans` object does not bootstrap. It returns Wald intervals, whatever the `bootstrap` argument says.
+
+```{r}
+model_parameters(emmeans(model, ~ cyl), bootstrap = TRUE, iterations = 1000)
+```
+
+To bootstrap marginal means, we store the bootstrap draws in the reference grid. *emmeans* then computes the marginal means for every draw, and the result is a distribution for each mean instead of a point estimate with a standard error.
+
+```{r}
+grid <- ref_grid(model)
+grid@post.beta <- as.matrix(draws)
+
+means <- emmeans(grid, ~ cyl)
+means
+```
+
+*bayestestR* summarizes the draws of the marginal means. The same works for pairwise contrasts.
+
+```{r}
+describe_posterior(means, ci_method = "hdi", test = NULL, centrality = "median")
+describe_posterior(pairs(means), ci_method = "hdi", test = "p_direction")
+```
+
+The draws in `post.beta` have the same column order as the coefficients of the model, and `ref_grid()` was built from the same model, so the marginal means use the matching coefficients. Computing the mean of one group by hand gives the same median. The intervals differ slightly, because the table above shows highest density intervals.
+
+```{r}
+# 4-cylinder cars at the mean weight
+by_hand <- draws[["(Intercept)"]] + draws[["wt"]] * mean(mtcars$wt)
+sprintf("%.2f", median(by_hand))
+```
+
+## Summary
+
+- `bootstrap_model()` returns the coefficients of the refitted models, and `bootstrap_parameters()` or `model_parameters(bootstrap = TRUE)` summarize them.
+- `standardize_parameters(bootstrap = TRUE)` returns bootstrapped intervals for standardized coefficients.
+- For marginal means, store the draws in the `post.beta` slot of the reference grid. Then use *emmeans* and *bayestestR* as for a Bayesian model.
+- The `check_*()` functions of *performance* test the model assumptions that the bootstrap relaxes.
