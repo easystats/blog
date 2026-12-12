@@ -1,5 +1,6 @@
 # blog
-:mega: The collaborative [blog](https://easystats.github.io/blog/).
+
+The easystats blog is retired. The posts moved into the articles of the easystats packages, and the old post URLs redirect to them. The sources of the posts remain in `content/`. See https://github.com/easystats/easystats/issues/490 for the mapping, or the table in the pull request that retired the blog.
 
 
 
